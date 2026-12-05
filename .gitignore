@@ -1,0 +1,41 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+rzp-key*.csv
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+myenv/
+.pytest_cache/
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+
+# Runtime files
+backend/uploads/
+backend/tmp/
+*.log
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Testing
+coverage/
+.coverage
+htmlcov/
+
+# Backup archives
+*.zip
+*.rar
+*.7z

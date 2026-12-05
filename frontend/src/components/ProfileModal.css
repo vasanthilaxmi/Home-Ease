@@ -1,0 +1,232 @@
+/* ===========================
+   HOME EASE PROFILE MODAL
+=========================== */
+
+.profile-modal-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(15,23,42,.55);
+    backdrop-filter:blur(10px);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    z-index:9999;
+    animation:fadeIn .3s ease;
+}
+
+@keyframes fadeIn{
+    from{
+        opacity:0;
+    }
+    to{
+        opacity:1;
+    }
+}
+
+.profile-modal-content{
+
+    width:440px;
+    max-width:92vw;
+
+    background:white;
+
+    border-radius:28px;
+
+    padding:38px;
+
+    border:1px solid #d8eee4;
+
+    box-shadow:
+    0 35px 70px rgba(16,185,129,.18);
+
+    animation:popup .35s ease;
+
+}
+
+@keyframes popup{
+
+from{
+
+opacity:0;
+
+transform:translateY(30px) scale(.95);
+
+}
+
+to{
+
+opacity:1;
+
+transform:none;
+
+}
+
+}
+
+.profile-title{
+
+font-size:34px;
+
+font-weight:800;
+
+color:#047857;
+
+margin-bottom:12px;
+
+}
+
+.profile-subtitle{
+
+font-size:15px;
+
+line-height:1.8;
+
+color:#64748b;
+
+margin-bottom:28px;
+
+}
+
+.profile-label{
+
+display:block;
+
+font-size:14px;
+
+font-weight:700;
+
+margin-bottom:8px;
+
+color:#065f46;
+
+}
+
+.profile-input{
+
+width:100%;
+
+padding:14px 16px;
+
+border:1px solid #d8eee4;
+
+border-radius:14px;
+
+background:#f8fffc;
+
+font-size:15px;
+
+margin-bottom:18px;
+
+transition:.3s;
+
+box-sizing:border-box;
+
+}
+
+.profile-input:focus{
+
+outline:none;
+
+border-color:#10b981;
+
+background:white;
+
+box-shadow:0 0 0 4px rgba(16,185,129,.15);
+
+}
+
+.role-select{
+
+width:100%;
+
+padding:14px 16px;
+
+border-radius:14px;
+
+background:#f8fffc;
+
+border:1px solid #d8eee4;
+
+font-size:15px;
+
+color:#065f46;
+
+margin-bottom:20px;
+
+transition:.3s;
+
+cursor:pointer;
+
+}
+
+.role-select:focus{
+
+outline:none;
+
+border-color:#10b981;
+
+box-shadow:0 0 0 4px rgba(16,185,129,.15);
+
+background:white;
+
+}
+
+.profile-save-btn{
+
+width:100%;
+
+padding:15px;
+
+border:none;
+
+border-radius:14px;
+
+background:linear-gradient(
+135deg,
+#10b981,
+#059669
+);
+
+color:white;
+
+font-size:17px;
+
+font-weight:700;
+
+cursor:pointer;
+
+transition:.3s;
+
+}
+
+.profile-save-btn:hover{
+
+transform:translateY(-2px);
+
+box-shadow:0 18px 35px rgba(16,185,129,.30);
+
+background:linear-gradient(
+135deg,
+#059669,
+#047857
+);
+
+}
+
+.profile-save-btn:disabled{
+
+opacity:.6;
+
+cursor:not-allowed;
+
+transform:none;
+
+box-shadow:none;
+
+}
+
+.form-group{
+
+margin-bottom:18px;
+
+}

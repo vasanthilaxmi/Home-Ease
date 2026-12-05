@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+asyncpg
+pydantic[email]
+passlib[bcrypt]
+pyjwt
+python-magic-bin(Windows specific)
+python-multipart
+google-genai
+razorpay
+python-dotenv

@@ -1,0 +1,169 @@
+/* Premium Emerald Glass Theme - Version 2
+   Based on the earlier design you preferred.
+   Replace your current Login.css with this.
+*/
+
+:root{
+  --primary:#0F8A5F;
+  --primary-dark:#0B6E4A;
+  --bg:#F8FFFC;
+  --text:#173328;
+  --muted:#6B746E;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+html,body,#root{
+height:100%;
+width:100%;
+font-family:Inter,Arial,sans-serif;
+overflow:hidden;
+}
+
+body{
+background:
+radial-gradient(circle at 15% 20%,rgba(16,185,129,.15),transparent 30%),
+radial-gradient(circle at 85% 15%,rgba(52,211,153,.12),transparent 30%),
+linear-gradient(135deg,#F8FFFC,#EEF9F3);
+}
+
+.landing-container{
+height:100vh;
+display:flex;
+flex-direction:column;
+}
+
+.navbar{
+height:78px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:0 60px;
+background:rgba(255,255,255,.45);
+backdrop-filter:blur(18px);
+border-bottom:1px solid rgba(0,0,0,.05);
+}
+
+.navbar-logo{height:52px;border-radius:12px}
+.nav-links{display:flex;gap:38px}
+.nav-link{text-decoration:none;color:var(--text);font-weight:600}
+
+.hero-section{
+flex:1;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+text-align:center;
+padding:15px 30px;
+}
+
+.hero-main-logo{
+height:140px;
+margin-bottom:12px;
+border-radius:18px;
+}
+
+.hero-subtitle{
+font-size:2.8rem;
+font-weight:800;
+color:var(--primary);
+margin-bottom:12px;
+}
+
+.hero-description{
+font-size:1.08rem;
+color:var(--muted);
+margin-bottom:26px;
+}
+
+.button-group{display:flex;gap:18px;margin-bottom:30px}
+
+.btn-primary,.btn-secondary{
+height:52px;
+padding:0 36px;
+border-radius:12px;
+font-weight:700;
+cursor:pointer;
+font-size:15px;
+}
+
+.btn-primary{
+border:none;
+color:#fff;
+background:linear-gradient(135deg,#10B981,#0F8A5F);
+}
+
+.btn-secondary{
+background:#fff;
+color:var(--primary);
+border:1px solid #b9ddd0;
+}
+
+.features-grid{
+width:min(1180px,95vw);
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:20px;
+}
+
+.feature-card{
+background:rgba(255,255,255,.58);
+backdrop-filter:blur(18px);
+border-radius:22px;
+padding:20px;
+min-height:185px;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+box-shadow:0 14px 35px rgba(15,138,95,.08);
+}
+
+.feature-icon{
+width:68px;height:68px;border-radius:18px;
+display:flex;align-items:center;justify-content:center;
+margin-bottom:14px;font-size:30px;background:#DDF9EE;
+}
+
+.feature-card h3{color:var(--text);margin-bottom:8px}
+.feature-card p{color:var(--muted);text-align:center;line-height:1.5}
+
+.bottom-icons{
+display:flex;justify-content:center;gap:16px;margin:18px 0 10px;
+}
+
+.bottom-icon{
+width:58px;height:58px;border-radius:16px;
+display:flex;align-items:center;justify-content:center;
+background:#fff;
+box-shadow:0 8px 20px rgba(0,0,0,.06);
+}
+
+.footer-text{text-align:center;padding-bottom:10px;color:#6B746E}
+
+.modal-overlay{
+position:fixed;inset:0;
+display:flex;align-items:center;justify-content:center;
+background:rgba(0,0,0,.25);
+backdrop-filter:blur(8px);
+}
+
+.modal-content{
+width:380px;background:#fff;border-radius:20px;padding:28px;
+}
+
+.modal-input{
+width:100%;padding:14px;margin:12px 0;
+border:1px solid #d9ebe3;border-radius:10px;
+}
+
+@media(max-width:1000px){
+html,body,#root{overflow:auto}
+.features-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:700px){
+.features-grid{grid-template-columns:1fr}
+.button-group{flex-direction:column}
+.navbar{padding:16px;flex-direction:column;height:auto}
+}

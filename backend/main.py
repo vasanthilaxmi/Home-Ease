@@ -11,6 +11,7 @@ from database import get_db
 import models
 import schemas
 import auth
+import secrets
 from uuid import UUID
 from fastapi import File, Form, UploadFile
 import magic
@@ -32,10 +33,12 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import selectinload
 load_dotenv()
 from services import evaluate_job_price_with_gemini
-
+OTP_SECRET_KEY = os.getenv("OTP_SECRET_KEY")
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
 RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET")
+if not OTP_SECRET_KEY:
+    raise RuntimeError("OTP_SECRET_KEY is not set")
 
 if not RAZORPAY_WEBHOOK_SECRET:
     raise RuntimeError("RAZORPAY_WEBHOOK_SECRET is not set. Add it to your .env file.")
@@ -59,21 +62,41 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 # -------------------------------
 # 1. AUTH & OTP
 # -------------------------------
+def hash_otp(phone: str, otp: str) -> str:
+
+    message = f"{phone}:{otp}".encode()
+
+    digest = hmac.new(
+        OTP_SECRET_KEY.encode(),
+        message,
+        hashlib.sha256
+    ).hexdigest()
+
+    return digest
 @app.post("/api/auth/send-otp")
 async def send_otp(data: schemas.SendOTP, db: AsyncSession = Depends(get_db)):
-    otp_code = str(random.randint(1000, 9999))
+    otp_code = str(secrets.randbelow(900000) + 100000)
     expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5)
 
     await db.execute(
         update(models.OTP).where(models.OTP.phone == data.phone).values(is_used=True)
     )
 
-    new_otp = models.OTP(phone=data.phone, otp=otp_code, expires_at=expires, is_used=False)
+    otp_digest = hash_otp(data.phone, otp_code)
+
+    new_otp = models.OTP(
+        phone=data.phone,
+        otp=otp_digest,
+        expires_at=expires,
+        is_used=False
+    )
     db.add(new_otp)
     await db.commit()
 
     print(f"OTP for {data.phone}: {otp_code}") 
     return {"message": "OTP sent successfully"}
+
+
 
 @app.post("/api/auth/verify-otp", response_model=schemas.Token)
 async def verify_otp(data: schemas.VerifyOTP, db: AsyncSession = Depends(get_db)):
@@ -91,9 +114,19 @@ async def verify_otp(data: schemas.VerifyOTP, db: AsyncSession = Depends(get_db)
         record.is_used = True
         await db.commit()
         raise HTTPException(status_code=400, detail="OTP expired")
+    entered_otp_digest = hash_otp(
+        data.phone,
+        data.otp
+    )
 
-    if record.otp != data.otp:
-        raise HTTPException(status_code=400, detail="Invalid OTP")
+    if not hmac.compare_digest(
+        record.otp,
+        entered_otp_digest
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid OTP"
+        )
 
     record.is_used = True
     

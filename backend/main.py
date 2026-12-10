@@ -11,6 +11,7 @@ from database import get_db
 import models
 import schemas
 import auth
+import secrets
 from uuid import UUID
 from fastapi import File, Form, UploadFile
 import magic
@@ -25,21 +26,38 @@ from typing import List
 import asyncio
 from fastapi import WebSocket, WebSocketDisconnect
 from typing import Dict
-
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from sqlalchemy.orm import selectinload
 load_dotenv()
 from services import evaluate_job_price_with_gemini
-
+OTP_SECRET_KEY = os.getenv("OTP_SECRET_KEY")
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET")
 RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET")
+if not OTP_SECRET_KEY:
+    raise RuntimeError("OTP_SECRET_KEY is not set")
 
 if not RAZORPAY_WEBHOOK_SECRET:
     raise RuntimeError("RAZORPAY_WEBHOOK_SECRET is not set. Add it to your .env file.")
-
+OTP_EXPIRY_MINUTES = 5
+MAX_OTP_ATTEMPTS = 5
+OTP_RESEND_COOLDOWN_SECONDS = 60
+MAX_OTP_REQUESTS_PER_HOUR = 5
+async def lock_otp_phone(
+    db: AsyncSession,
+    phone: str
+):
+    await db.execute(
+        text("""
+            SELECT pg_advisory_xact_lock(
+                hashtextextended(:lock_key, 0)
+            )
+        """),
+        {"lock_key": f"otp:{phone}"}
+    )
 razorpay_client = razorpay.Client(auth=(RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET))
 razorpay_client.set_app_details({"title": "Home Services API", "version": "1.0.0"})
 
@@ -59,67 +77,235 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 # -------------------------------
 # 1. AUTH & OTP
 # -------------------------------
+def hash_otp(phone: str, otp: str) -> str:
+
+    message = f"{phone}:{otp}".encode()
+
+    digest = hmac.new(
+        OTP_SECRET_KEY.encode(),
+        message,
+        hashlib.sha256
+    ).hexdigest()
+
+    return digest
+
+
+
 @app.post("/api/auth/send-otp")
-async def send_otp(data: schemas.SendOTP, db: AsyncSession = Depends(get_db)):
-    otp_code = str(random.randint(1000, 9999))
-    expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=5)
+async def send_otp(
+    data: schemas.SendOTP,
+    db: AsyncSession = Depends(get_db)
+):
+    # 1. Prevent concurrent operations for the same phone
+    await lock_otp_phone(db, data.phone)
 
-    await db.execute(
-        update(models.OTP).where(models.OTP.phone == data.phone).values(is_used=True)
-    )
+    # 2. Use consistent UTC timestamps
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
 
-    new_otp = models.OTP(phone=data.phone, otp=otp_code, expires_at=expires, is_used=False)
-    db.add(new_otp)
-    await db.commit()
-
-    print(f"OTP for {data.phone}: {otp_code}") 
-    return {"message": "OTP sent successfully"}
-
-@app.post("/api/auth/verify-otp", response_model=schemas.Token)
-async def verify_otp(data: schemas.VerifyOTP, db: AsyncSession = Depends(get_db)):
+    # 3. Retrieve the latest OTP
     result = await db.execute(
         select(models.OTP)
-        .where((models.OTP.phone == data.phone) & (models.OTP.is_used == False))
+        .where(models.OTP.phone == data.phone)
         .order_by(models.OTP.id.desc())
+        .limit(1)
     )
-    record = result.scalars().first()
+
+    latest_otp = result.scalar_one_or_none()
+
+    # 4. Check resend cooldown
+    if latest_otp:
+        elapsed = (
+            now - latest_otp.created_at
+        ).total_seconds()
+
+        if elapsed < OTP_RESEND_COOLDOWN_SECONDS:
+            raise HTTPException(
+                status_code=429,
+                detail="Please wait before requesting another OTP"
+            )
+
+    # 5. Check hourly rate limit
+    result = await db.execute(
+        select(func.count(models.OTP.id))
+        .where(
+            models.OTP.phone == data.phone,
+            models.OTP.created_at >= now - timedelta(hours=1)
+        )
+    )
+
+    if result.scalar_one() >= MAX_OTP_REQUESTS_PER_HOUR:
+        raise HTTPException(
+            status_code=429,
+            detail="Hourly OTP request limit exceeded"
+        )
+
+    # 6. Invalidate previous active OTPs
+    await db.execute(
+        update(models.OTP)
+        .where(
+            models.OTP.phone == data.phone,
+            models.OTP.is_used.is_(False)
+        )
+        .values(is_used=True)
+    )
+
+    # 7. Generate a secure OTP
+    otp_code = str(secrets.randbelow(900000) + 100000)
+
+    # 8. Generate HMAC digest
+    otp_digest = hash_otp(data.phone, otp_code)
+
+    # 9. Create database record
+    new_otp = models.OTP(
+        phone=data.phone,
+        otp=otp_digest,
+        created_at=now,
+        expires_at=now + timedelta(minutes=OTP_EXPIRY_MINUTES),
+        is_used=False,
+        attempts=0
+    )
+
+    db.add(new_otp)
+
+    # 10. Save changes and release transaction lock
+    await db.commit()
+
+    # Development only
+    print(f"OTP for {data.phone}: {otp_code}")
+
+    return {"message": "OTP sent successfully"}
+
+
+
+@app.post(
+    "/api/auth/verify-otp",
+    response_model=schemas.Token
+)
+async def verify_otp(
+    data: schemas.VerifyOTP,
+    db: AsyncSession = Depends(get_db)
+):
+
+    # 1. Prevent concurrent verification
+    await lock_otp_phone(db, data.phone)
+
+    # 2. Retrieve the latest active OTP
+    result = await db.execute(
+        select(models.OTP)
+        .where(
+            models.OTP.phone == data.phone,
+            models.OTP.is_used.is_(False)
+        )
+        .order_by(models.OTP.id.desc())
+        .limit(1)
+        .with_for_update()
+    )
+
+    record = result.scalar_one_or_none()
 
     if not record:
-        raise HTTPException(status_code=400, detail="OTP not found or already used")
-    
-    if datetime.now(timezone.utc) > record.expires_at.replace(tzinfo=timezone.utc):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or expired OTP"
+        )
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    # 3. Check expiration
+    if now >= record.expires_at:
         record.is_used = True
         await db.commit()
-        raise HTTPException(status_code=400, detail="OTP expired")
 
-    if record.otp != data.otp:
-        raise HTTPException(status_code=400, detail="Invalid OTP")
+        raise HTTPException(
+            status_code=400,
+            detail="OTP expired"
+        )
 
+    # 4. Check maximum attempts
+    if record.attempts >= MAX_OTP_ATTEMPTS:
+        record.is_used = True
+        await db.commit()
+
+        raise HTTPException(
+            status_code=429,
+            detail="Maximum OTP attempts exceeded"
+        )
+
+    # 5. Calculate digest of entered OTP
+    entered_otp_digest = hash_otp(
+        data.phone,
+        data.otp
+    )
+
+    # 6. Verify the digest
+    if not hmac.compare_digest(
+        record.otp,
+        entered_otp_digest
+    ):
+        record.attempts += 1
+
+        if record.attempts >= MAX_OTP_ATTEMPTS:
+            record.is_used = True
+            await db.commit()
+
+            raise HTTPException(
+                status_code=429,
+                detail="Maximum OTP attempts exceeded"
+            )
+
+        await db.commit()
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid OTP"
+        )
+
+    # 7. Consume the OTP
     record.is_used = True
-    
-    user_result = await db.execute(select(models.User).where(models.User.phone == data.phone))
+
+    # 8. Retrieve the user
+    user_result = await db.execute(
+        select(models.User)
+        .where(models.User.phone == data.phone)
+    )
+
     user = user_result.scalars().first()
 
+    # 9. Create user if this is their first login
     if not user:
         user = models.User(phone=data.phone)
         db.add(user)
         await db.flush()
 
+    # 10. Prevent inactive users from logging in
+    if not user.is_active:
+        await db.commit()
+
+        raise HTTPException(
+            status_code=403,
+            detail="Account deactivated"
+        )
+
+    # 11. Save OTP consumption and user details
     await db.commit()
     await db.refresh(user)
 
     profile_complete = bool(user.name)
 
+    # 12. Generate access token
     access_token = auth.create_access_token(
-        data={"sub": str(user.id), "role": user.role.value, "phone": user.phone}
+        data={
+            "sub": str(user.id),
+            "role": user.role.value,
+            "phone": user.phone
+        }
     )
 
     return {
-        "access_token": access_token, 
-        "token_type": "bearer", 
+        "access_token": access_token,
+        "token_type": "bearer",
         "is_profile_complete": profile_complete
     }
-
 # -------------------------------
 # 2. USER PROFILE & LOCATIONS
 # -------------------------------

@@ -48,7 +48,8 @@ class OTP(Base):
     otp = Column(String, nullable=False)
     expires_at = Column(DateTime, nullable=False)
     is_used = Column(Boolean, default=False)
-    
+    attempts = Column(Integer,default=0,nullable=False,server_default="0"
+)
     # 2. Add the created_at column that exists in your pgAdmin table
     created_at = Column(DateTime, server_default=func.now())
 # Add this import at the top of models.py if not already there:

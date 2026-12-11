@@ -149,12 +149,12 @@ const handleVerifyOtp = async (e) => {
                 <input 
                   type="text" 
                   className="modal-input" 
-                  placeholder="4-digit OTP" 
+                  placeholder="6-digit OTP" 
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
                   required
-                  pattern="\d{4}"
-                  title="Please enter the 4-digit OTP"
+                  pattern="\d{6}"
+                  title="Please enter the 6-digit OTP"
                 />
                 <button type="submit" className="btn-primary" style={{ width: "100%", justifyContent: "center", marginTop: "10px" }} disabled={loading}>
                   {loading ? "Verifying..." : "Verify & Login"}

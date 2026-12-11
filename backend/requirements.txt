@@ -1,11 +1,11 @@
 fastapi
 uvicorn[standard]
-sqlalchemy
+sqlalchemy[asyncio]
 asyncpg
 pydantic[email]
 passlib[bcrypt]
 pyjwt
-python-magic-bin(Windows specific)
+python-magic-bin
 python-multipart
 google-genai
 razorpay

@@ -297,7 +297,7 @@ async def verify_otp(
         data={
             "sub": str(user.id),
             "role": user.role.value,
-            "phone": user.phone
+           
         }
     )
 
